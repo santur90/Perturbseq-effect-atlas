@@ -323,7 +323,7 @@ Raw Pearson correlation, mean (difference from the target training mean):
 | **PCA-to-PCA ridge** | **0.548 (+0.057)** | **0.383 (+0.139)** |
 | PCA-to-PCA ridge, shuffled gene correspondence | 0.486 (-0.006) | 0.226 (-0.017) |
 
-Top-100 response-gene overlap and sign agreement, listed as overlap / sign agreement (definitions are in `src/perturbseq_atlas/cross_cell.py`):
+Top-100 response-gene overlap and sign agreement, listed as overlap / sign agreement (both are computed on residuals, i.e. response minus the target-line training mean, and exclude the perturbed gene's own coordinate, leaving 7,225 genes). **Overlap** is the fraction of the 100 genes with the largest absolute observed residual that are also among the 100 genes with the largest absolute predicted residual; the sign is ignored and chance is about 0.014 (100 of 7,225). **Sign agreement** is the fraction of those 100 observed genes for which the predicted residual has the same sign (chance is about 0.5):
 
 | Method | K562 to RPE1 | RPE1 to K562 |
 |---|---:|---:|
@@ -338,7 +338,7 @@ The training mean predicts no residual, so these two metrics are not meaningful 
 - **The learned mapping was best on every metric in both directions**, and the shuffled control was near zero on residual cosine and at about chance on sign agreement (0.51 to 0.52). The gene-specific signal therefore depends on the true correspondence between source and target responses.
 - **Reusing the source response directly was weaker**, and in raw Pearson it was below the target training mean in both directions. Transfer needed a learned mapping.
 - **Gains in raw Pearson were modest in the K562 to RPE1 direction (+0.057)** even though the gene-specific component was predicted with residual cosine 0.51, because the shared response dominates the raw correlation there. Both views are reported so the two are not confused.
-- **Overlap of top-100 genes should be read against the shuffled control (0.23 and 0.12), not against zero**, since the shuffled model also overlaps the observed top responders more than expected by chance.
+- **Overlap of top-100 genes ignores sign and should be read against the shuffled control (0.23 and 0.12), not against zero or the training mean.** The shuffled model is far above the chance level of about 0.014, probably because genes with large loadings in the target-line PCA are also the genes that respond most strongly (I did not test this). Sign agreement, which is at chance for the shuffled control (0.51 to 0.52), is the more informative of the two. The training mean has an all-zero residual, so its overlap reflects an arbitrary fixed gene set and its sign agreement is 0 by construction.
 - **Transfer was asymmetric** (0.510 versus 0.413), and the baselines differ between directions (raw Pearson of the target mean 0.491 versus 0.244). I did not investigate the cause.
 
 ### Conservation of functional neighborhoods
