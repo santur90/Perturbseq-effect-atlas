@@ -1,6 +1,8 @@
 name: perturbseq
 channels:
-  - defaults
+  - conda-forge
 dependencies:
   - python=3.11
-prefix: /Users/qxy119/Documents/miniconda3/envs/perturbseq
+  - pip
+  - pip:
+      - -e .[dev,deep,network]

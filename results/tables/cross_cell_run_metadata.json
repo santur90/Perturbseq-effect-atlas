@@ -1,0 +1,23 @@
+{
+  "alignment": {
+    "dropped_nonfinite_features": 0,
+    "dropped_nonfinite_targets": 0,
+    "shared_features": 7226,
+    "shared_features_before_finite_filter": 7226,
+    "shared_targets": 1790,
+    "shared_targets_before_finite_filter": 1790
+  },
+  "bootstrap": 1000,
+  "components": 50,
+  "direction": "both",
+  "folds": 5,
+  "k562_matrix": "data/processed/k562_essential_effects.npz",
+  "min_shared_features": 500,
+  "min_shared_targets": 50,
+  "neighbors": 20,
+  "outdir": "results",
+  "random_state": 19,
+  "ridge_alpha": 10.0,
+  "rpe1_matrix": "data/processed/rpe1_essential_effects.npz",
+  "top_k": 100
+}

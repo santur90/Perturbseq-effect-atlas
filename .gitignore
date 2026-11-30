@@ -40,3 +40,7 @@ venv/
 
 # MSigDB gene sets: download from the MSigDB site, do not commit
 data/reference/*.gmt
+
+data/processed/*.npz
+data/processed/*.csv
+data/processed/*.json

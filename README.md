@@ -1,14 +1,16 @@
 # Genome-scale Perturb-seq Effect Atlas
 
-A reproducible computational framework for modeling CRISPR perturbation effects, identifying functional gene modules, and benchmarking phenotype-based functional prioritization and held-out response prediction from genome-scale Perturb-seq data.
+A reproducible computational framework for modeling CRISPR perturbation effects, identifying functional gene modules, and benchmarking phenotype-based functional prioritization, held-out response prediction and cross-cell-line transfer from genome-scale Perturb-seq data.
 
-**Project focus:** Perturb-seq · CRISPR screens · single-cell genomics · perturbation modeling · functional genomics · network analysis · dimensionality reduction · protein complexes · benchmarking · reproducible bioinformatics
+**Project focus:** Perturb-seq · CRISPR screens · single-cell genomics · perturbation modeling · functional genomics · network analysis · dimensionality reduction · protein complexes · cross-cell-line transfer · benchmarking · reproducible bioinformatics
 
 This project analyzes the K562 genome-scale CRISPRi Perturb-seq dataset from Replogle et al. to quantify transcriptional perturbation effects and ask a practical functional-genomics question:
 
 > **Can transcriptome-wide perturbation phenotypes recover known gene-function relationships, prioritize held-out CORUM complex annotations, and help predict the response of withheld genes?**
 
 The workflow combines perturbation-aware quality control, technical-confounder correction, dimensionality reduction, cosine-similarity networks, Leiden clustering, independent validation against curated CORUM protein complexes, a held-out response-prediction benchmark, and a comparison of linear (PCA) and nonlinear (autoencoder) representations.
+
+A final extension asks whether a perturbation response measured in one cell line predicts the response to the same perturbation in another: the K562-essential and RPE1-essential screens from the same study are aligned and evaluated in both directions.
 
 ---
 
@@ -23,7 +25,8 @@ The workflow combines perturbation-aware quality control, technical-confounder c
 - **Pairwise same-complex prediction.** AUROC **0.820**, average precision **0.378** at 1.73% positive prevalence (**21.8×** over prevalence).
 - **Held-out response prediction.** Using only CORUM membership as features, predicted responses of withheld genes had Pearson correlation **0.433** (ridge) versus **0.299** for a training-mean baseline (paired difference +0.134, 95% CI 0.124 to 0.144). No gene-specific generalization was found when all complexes of a test gene were withheld.
 - **Representation comparison.** A 50-dimensional denoising autoencoder was comparable to slightly better than 50-dimensional PCA on the CORUM benchmark (pairwise AP +0.020, 95% CI 0.010 to 0.030); several other metrics were not distinguishable from PCA.
-- 62 unit tests and a CI workflow cover the benchmark, split, bootstrap and adjustment logic.
+- **Cross-cell-line transfer (K562-essential and RPE1-essential).** On 1,790 shared perturbed genes and 7,226 shared response genes, a PCA-to-PCA ridge mapping predicted the gene-specific part of the response in the other cell line with residual cosine **0.510** (K562 to RPE1) and **0.413** (RPE1 to K562), versus 0.017 and 0.020 for a control with shuffled gene correspondence. Gains in raw Pearson correlation over the target-line mean response were smaller (+0.057 and +0.139), because the shared response accounts for much of the raw correlation.
+- 71 unit tests on small synthetic datasets and a CI workflow cover the benchmark, split, bootstrap, adjustment and cross-cell logic.
 
 The held-out complex benchmark ranks CORUM annotations by similarity-weighted votes from phenotype neighbors. The query's CORUM annotation is used to score the ranking, not to generate it. This is a held-out complex-prioritization benchmark, not a claim of de novo or unknown gene-function discovery.
 
@@ -117,13 +120,21 @@ Replogle et al. genome-scale Perturb-seq
         └───────────┬────────────┘
                     ▼
              CORUM benchmark
+
+K562-essential + RPE1-essential screens
+                    │
+                    ▼
+   Align shared genes and response genes
+                    │
+                    ▼
+   Cross-cell transfer, residual metrics
 ```
 
 ---
 
 ## Data
 
-The analysis uses the genome-scale K562 CRISPRi Perturb-seq resource from Replogle et al. (see References). It starts from the processed genome-wide K562 bulk perturbation matrices rather than reprocessing raw sequencing reads:
+The main analysis uses the genome-scale K562 CRISPRi Perturb-seq resource from Replogle et al. (see References). It starts from the processed genome-wide K562 bulk perturbation matrices rather than reprocessing raw sequencing reads:
 
 ```text
 11,258 perturbation profiles × 8,248 measured genes
@@ -132,6 +143,8 @@ The analysis uses the genome-scale K562 CRISPRi Perturb-seq resource from Replog
 The normalized matrix contained non-finite values affecting 73 genes. These genes were excluded from downstream analysis rather than imputed as zero. Perturbation-level metadata (filtered cell number, target-expression fold change, leverage score, energy-test P value and others) are provided with the matrices. Energy-test P values are reported with a floor of 1e-4, so they are not used to rank perturbations against one another.
 
 CORUM annotations are the Human core set. Complexes were retained if they had 3 to 50 members and at least 3 members represented in the responsive Perturb-seq set (491 complexes, 928 annotated genes).
+
+The cross-cell-line analysis uses different input files (K562-essential and RPE1-essential single-cell data, processed separately); see its section below.
 
 Large source matrices are not stored in this repository.
 
@@ -211,7 +224,7 @@ This model performs imputation within known complexes. It does not generalize to
 
 ![Autoencoder vs PCA](results/figures/09_autoencoder_vs_pca.png)
 
-I replaced the 50-dimensional PCA embedding with a 50-dimensional denoising autoencoder (PyTorch), trained without CORUM labels on the same QC-passing perturbations, and re-ran the identical CORUM evaluation on the same 2,670 genes. Hyperparameters were not tuned on the benchmark. Early stopping used reconstruction error on a held-out 10% of perturbations.
+I replaced the 50-dimensional PCA embedding with a 50-dimensional denoising autoencoder (PyTorch), trained without CORUM labels on the same QC-passing perturbations, and re-ran the identical CORUM evaluation on the same 2,670 genes. Hyperparameters were not tuned on the benchmark. Early stopping used reconstruction error on a held-out 10% of perturbations. The y-axes in the figure do not start at zero; the differences between PCA and the autoencoder are small (see the intervals below).
 
 | Representation | Top-1 hit | Top-20 hit | Held-out Top-10 | Pairwise AP | Pairwise AUROC |
 |---|---:|---:|---:|---:|---:|
@@ -256,14 +269,102 @@ The ribosome-biogenesis case study uses the MSigDB human gene set `GOBP_RIBOSOME
 
 ---
 
+## Cross-cell-line transfer: K562-essential and RPE1-essential
+
+![Cross-cell-line transfer](results/figures/13_cross_cell_transfer.png)
+
+This extension asks whether a perturbation response measured in one cell line can predict the response to the **same held-out perturbation** in the other cell line. It uses the K562-essential and RPE1-essential screens from Replogle et al., processes both from single cells with the same pseudobulk pipeline, and restricts evaluation to shared perturbed genes and shared measured response genes. The K562-essential data are a separate input from the genome-wide K562 matrices analyzed above.
+
+It is a cross-cell-context transfer benchmark on shared **DepMap-essential** perturbations. It is not a genome-wide RPE1 evaluation, prediction for perturbation identities without a source-line response, or a virtual-cell model.
+
+### Data (not included in this repository)
+
+Download the scPerturb v1.4 files `ReplogleWeissman2022_K562_essential.h5ad` and `ReplogleWeissman2022_rpe1.h5ad` from Zenodo record 13350497 (CC BY 4.0). The download script verifies the published MD5 checksums.
+
+```bash
+bash scripts/download_cross_cell_data.sh data/raw
+python scripts/12_prepare_cross_cell_matrices.py \
+  --k562-h5ad data/raw/ReplogleWeissman2022_K562_essential.h5ad \
+  --rpe1-h5ad data/raw/ReplogleWeissman2022_rpe1.h5ad
+python scripts/13_cross_cell_line_transfer.py \
+  --k562-matrix data/processed/k562_essential_effects.npz \
+  --rpe1-matrix data/processed/rpe1_essential_effects.npz
+```
+
+### Setup
+
+- **Alignment.** K562-essential: 2,003 retained perturbations × 8,563 response genes. RPE1-essential: 2,122 retained perturbations × 8,749 response genes. After alignment: **1,790 shared perturbed genes × 7,226 shared response genes**, with no further genes dropped for non-finite values.
+- **Models.** (1) Target-line training mean; (2) source response used directly; (3) per-response-gene calibration; (4) source-line k-nearest-neighbor transfer (20 neighbors); (5) PCA-to-PCA ridge mapping (50 components per cell line); (6) the same ridge with shuffled gene correspondence, as a negative control.
+- **Fitting.** Within each fold, the target training mean, both PCAs and the ridge mapping (penalty fixed at 10, not tuned on the test folds) are fitted on the training genes only; test genes are only transformed. The shuffled-correspondence control permutes the training genes' target responses relative to their source responses before fitting, while the test inputs and test truths are left intact.
+- **Evaluation.** 5-fold cross-validation split by perturbed gene (358 test genes per fold), so a test gene never appears in model fitting. The perturbed gene's own expression coordinate is excluded from scoring. Confidence intervals are 95% bootstrap intervals over genes (1,000 draws). Run settings are written to `results/tables/cross_cell_run_metadata.json`.
+- **Primary metric: residual cosine.** The target-line training mean alone already correlates with held-out responses (raw Pearson 0.491 for K562 to RPE1 and 0.244 for RPE1 to K562), because essential-gene knockdowns share part of their response. I therefore subtract the target-line training mean from both the observed and the predicted response and compute cosine similarity of the remainders. The training mean scores 0 by definition, so a model earns credit only for gene-specific signal. A residual cosine of 0.5 means the predicted and observed gene-specific vectors point in similar directions; it is not the fraction of variance explained.
+
+### Results
+
+Residual cosine, mean with 95% bootstrap interval over genes (1,790 genes):
+
+| Method | K562 to RPE1 | RPE1 to K562 |
+|---|---:|---:|
+| Target training mean | 0 (by definition) | 0 (by definition) |
+| Source response used directly | 0.245 (0.227 to 0.263) | 0.162 (0.155 to 0.171) |
+| Per-response-gene calibration | 0.268 (0.259 to 0.277) | 0.241 (0.234 to 0.250) |
+| Source-line kNN transfer | 0.268 (0.244 to 0.290) | 0.303 (0.289 to 0.319) |
+| **PCA-to-PCA ridge** | **0.510 (0.493 to 0.527)** | **0.413 (0.401 to 0.425)** |
+| PCA-to-PCA ridge, shuffled gene correspondence | 0.017 (-0.000 to 0.033) | 0.020 (0.010 to 0.030) |
+
+Raw Pearson correlation, mean (difference from the target training mean):
+
+| Method | K562 to RPE1 | RPE1 to K562 |
+|---|---:|---:|
+| Target training mean | 0.491 | 0.244 |
+| Source response used directly | 0.193 (-0.298) | 0.193 (-0.051) |
+| Per-response-gene calibration | 0.507 (+0.016) | 0.292 (+0.048) |
+| Source-line kNN transfer | 0.538 (+0.046) | 0.364 (+0.120) |
+| **PCA-to-PCA ridge** | **0.548 (+0.057)** | **0.383 (+0.139)** |
+| PCA-to-PCA ridge, shuffled gene correspondence | 0.486 (-0.006) | 0.226 (-0.017) |
+
+Top-100 response-gene overlap and sign agreement, listed as overlap / sign agreement (definitions are in `src/perturbseq_atlas/cross_cell.py`):
+
+| Method | K562 to RPE1 | RPE1 to K562 |
+|---|---:|---:|
+| Source response used directly | 0.352 / 0.677 | 0.127 / 0.668 |
+| Per-response-gene calibration | 0.266 / 0.699 | 0.184 / 0.706 |
+| Source-line kNN transfer | 0.380 / 0.666 | 0.251 / 0.731 |
+| **PCA-to-PCA ridge** | **0.441 / 0.847** | **0.278 / 0.831** |
+| PCA-to-PCA ridge, shuffled gene correspondence | 0.232 / 0.507 | 0.124 / 0.516 |
+
+The training mean predicts no residual, so these two metrics are not meaningful for it; the shuffled control is the reference.
+
+- **The learned mapping was best on every metric in both directions**, and the shuffled control was near zero on residual cosine and at about chance on sign agreement (0.51 to 0.52). The gene-specific signal therefore depends on the true correspondence between source and target responses.
+- **Reusing the source response directly was weaker**, and in raw Pearson it was below the target training mean in both directions. Transfer needed a learned mapping.
+- **Gains in raw Pearson were modest in the K562 to RPE1 direction (+0.057)** even though the gene-specific component was predicted with residual cosine 0.51, because the shared response dominates the raw correlation there. Both views are reported so the two are not confused.
+- **Overlap of top-100 genes should be read against the shuffled control (0.23 and 0.12), not against zero**, since the shuffled model also overlaps the observed top responders more than expected by chance.
+- **Transfer was asymmetric** (0.510 versus 0.413), and the baselines differ between directions (raw Pearson of the target mean 0.491 versus 0.244). I did not investigate the cause.
+
+### Conservation of functional neighborhoods
+
+For each of the 1,790 shared genes, I compared its 20 nearest perturbation neighbors in K562 with those in RPE1. On average 3.7 neighbors were shared (mean Jaccard 0.118) versus a Jaccard of 0.0058 under random pairing (95% interval 0.0052 to 0.0064), about 20-fold higher. The permutation P was 0.001, the smallest value 1,000 permutations can give. The mean per-gene correlation between the two cell lines' observed responses was 0.205 (median 0.168). Neighborhood structure is therefore partly conserved, and the two cell lines are related but not equivalent. Panel B of the figure shows this per-gene correlation, which is the same quantity for both transfer directions.
+
+### Limitations specific to this analysis
+
+- Only shared DepMap-essential perturbations are covered, measured at one time point; this is not a genome-wide RPE1 evaluation.
+- A test gene needs a measured response in the source cell line, so this is not prediction for unseen perturbation identities.
+- Folds are random by gene, so genes from the same protein complex can appear on both sides of a split. A complex-disjoint version of this benchmark is not reported here.
+- Bootstrap intervals are over genes and do not account for correlation between genes in the same complex, so they are probably too narrow.
+- The cause of the asymmetry between the two directions was not investigated.
+
+---
+
 ## Repository structure
 
 ```text
 perturbseq-effect-atlas/
+├── config/
 ├── data/
 │   ├── raw/                 # downloaded matrices, not tracked
 │   ├── processed/           # derived matrices, not tracked
-│   └── reference/           # CORUM table
+│   └── reference/           # CORUM table (MSigDB gene set not tracked)
+├── docs/
 ├── results/
 │   ├── figures/
 │   └── tables/
@@ -278,9 +379,17 @@ perturbseq-effect-atlas/
 │   ├── 08_heldout_perturbation_prediction.py
 │   ├── 09_autoencoder_benchmark.py
 │   ├── 10_paired_bootstrap.py
-│   └── 11_case_studies.py
+│   ├── 11_case_studies.py
+│   ├── download_cross_cell_data.sh
+│   ├── 12_prepare_cross_cell_matrices.py
+│   └── 13_cross_cell_line_transfer.py
+├── src/perturbseq_atlas/
+│   └── cross_cell.py
 ├── tests/
 ├── .github/workflows/ci.yml
+├── CITATION.cff
+├── LICENSE
+├── environment.yml
 ├── pyproject.toml
 ├── Makefile
 └── README.md
@@ -298,9 +407,11 @@ conda activate perturbseq
 pip install -e ".[dev,deep,network]"
 ```
 
+Run every command below, including the tests, inside this environment. Outside it the PyTorch, Scanpy and AnnData imports fail.
+
 ### 2. Data
 
-Download the K562 genome-wide matrices from the Replogle et al. resource (https://gwps.wi.mit.edu/) and place them in `data/raw/`:
+Download the K562 genome-wide matrices from the Replogle et al. resource ([https://gwps.wi.mit.edu/](https://gwps.wi.mit.edu/)) and place them in `data/raw/`:
 
 ```text
 K562_gwps_raw_bulk_01.h5ad
@@ -308,6 +419,8 @@ K562_gwps_normalized_bulk_01.h5ad
 ```
 
 The CORUM Human core table is stored at `data/reference/corum_human_core.csv` (retrieved with `BioPlex::getCorum(set = "core", organism = "Human")`).
+
+The cross-cell-line files are downloaded by `scripts/download_cross_cell_data.sh` (see the cross-cell section above).
 
 ### 3. Run
 
@@ -323,14 +436,21 @@ python scripts/09_autoencoder_benchmark.py
 python scripts/10_paired_bootstrap.py
 python scripts/11_case_studies.py --gmt data/reference/GOBP_RIBOSOME_BIOGENESIS.v2026.2.Hs.gmt \
     --gmt-term GOBP_RIBOSOME_BIOGENESIS
+bash scripts/download_cross_cell_data.sh data/raw
+python scripts/12_prepare_cross_cell_matrices.py \
+    --k562-h5ad data/raw/ReplogleWeissman2022_K562_essential.h5ad \
+    --rpe1-h5ad data/raw/ReplogleWeissman2022_rpe1.h5ad
+python scripts/13_cross_cell_line_transfer.py \
+    --k562-matrix data/processed/k562_essential_effects.npz \
+    --rpe1-matrix data/processed/rpe1_essential_effects.npz
 python scripts/07_make_portfolio_figures.py
 ```
 
 ### 4. Test
 
 ```bash
-make test    # pytest
-make lint    # ruff: syntax errors and undefined names only
+python -m pytest -q    # use `python -m` so the active environment's interpreter is used
+make lint              # ruff: syntax errors and undefined names only
 ```
 
 The unit tests use small synthetic datasets, so they run without the source matrices. Several tests deliberately fail if a known safeguard is removed, such as the complex-disjoint split leaking shared complexes, the cell-count adjustment being dropped, or tie-breaking depending on Python hash order.
@@ -339,7 +459,7 @@ The unit tests use small synthetic datasets, so they run without the source matr
 
 ## Main outputs
 
-**Figures:** `results/figures/01_*.png` through `09_autoencoder_vs_pca.png`
+**Figures:** `results/figures/01_*.png` through `13_cross_cell_transfer.png`
 
 **Benchmark tables** (`results/tables/`):
 
@@ -354,6 +474,13 @@ heldout_prediction_vs_mean.csv
 heldout_prediction_per_gene.csv
 autoencoder_vs_pca_summary.csv
 autoencoder_minus_pca_bootstrap.csv
+case_study_matrix.csv
+cross_cell_summary.csv
+cross_cell_per_gene_metrics.csv
+cross_cell_neighborhood_conservation.csv
+cross_cell_neighborhood_summary.json
+cross_cell_alignment.csv
+cross_cell_run_metadata.json
 ```
 
 ---
@@ -362,8 +489,9 @@ autoencoder_minus_pca_bootstrap.csv
 
 - **Perturbation-aware QC.** Target knockdown, perturbation coverage, non-targeting controls and phenotype strength are considered separately from generic transcriptomic QC.
 - **Explicit confounder modeling.** A strong cell-count dependency was identified before ranking perturbations.
-- **Leakage-aware evaluation.** Promoter-level perturbations of one gene are collapsed; CORUM labels never enter embedding construction; the complex-disjoint split removes every training gene that shares any complex with a test gene; a shuffled-feature control checks for leakage.
+- **Leakage-aware evaluation.** Promoter-level perturbations of one gene are collapsed; CORUM labels never enter embedding construction; the complex-disjoint split removes every training gene that shares any complex with a test gene; shuffled-feature and shuffled-correspondence controls check for leakage.
 - **Baselines and uncertainty.** Every model is compared with a simple baseline, and differences are reported with bootstrap intervals or seed variability.
+- **Gene-specific metrics.** Where a mean response alone gives a high raw correlation (cross-cell transfer), the primary metric removes it, and raw correlation is reported alongside.
 - **Metrics suited to class imbalance.** Average precision is reported alongside AUROC.
 - **Negative results are reported.** Complex-disjoint prediction and several autoencoder-versus-PCA comparisons did not show gene-specific or clear gains, and are described as such.
 
@@ -378,7 +506,7 @@ autoencoder_minus_pca_bootstrap.csv
 - The response-prediction model uses only complex membership. It imputes within known complexes and does not generalize to unseen modules.
 - Bootstrap intervals resample genes independently, ignoring correlation within complexes, and are probably too narrow. PCA was evaluated once while the autoencoder was averaged over 5 seeds.
 - The case-study check uses the same dataset as the original paper, partly name-prefix reference sets, and a matched null added after the first results, so it is not an independent replication.
-- The analysis uses processed perturbation-level profiles rather than single-cell reads, and a single K562 CRISPRi dataset. Other cell types (for example the RPE1 data from the same study), doses, time points and drug perturbations are not covered.
+- The main analysis uses one genome-wide K562 CRISPRi dataset, processed to perturbation-level profiles rather than single cells. The cross-cell analysis adds RPE1 only for shared essential-gene perturbations at one time point, and has its own limitations listed above. Genome-wide RPE1, other cell types, doses, time points and drug perturbations are not covered.
 
 ---
 
@@ -387,6 +515,8 @@ autoencoder_minus_pca_bootstrap.csv
 If you use the underlying Perturb-seq dataset, please cite:
 
 Replogle JM, Saunders RA, Pogson AN, et al. Mapping information-rich genotype-phenotype landscapes with genome-scale Perturb-seq. *Cell*. 2022;185(14):2559–2575.e28. [doi:10.1016/j.cell.2022.05.013](https://doi.org/10.1016/j.cell.2022.05.013)
+
+The K562-essential and RPE1-essential matrices come from the scPerturb collection (Zenodo record 13350497, CC BY 4.0); cite scPerturb as described on that record.
 
 For CORUM annotations, cite:
 

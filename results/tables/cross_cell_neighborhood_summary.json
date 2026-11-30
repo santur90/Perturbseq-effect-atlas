@@ -1,0 +1,12 @@
+{
+  "k": 20,
+  "mean_cross_line_pearson": 0.20455668540097172,
+  "mean_neighbor_jaccard": 0.1184933800601103,
+  "mean_neighbor_overlap": 3.7167597765363127,
+  "median_cross_line_pearson": 0.16804702335176594,
+  "n_shared_targets": 1790,
+  "permutation_p": 0.000999000999000999,
+  "random_ci_high": 0.006366413571647326,
+  "random_ci_low": 0.005190749408626502,
+  "random_mean_neighbor_jaccard": 0.005764656444574115
+}
