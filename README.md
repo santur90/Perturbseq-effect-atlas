@@ -343,7 +343,7 @@ The training mean predicts no residual, so these two metrics are not meaningful 
 
 ### Conservation of functional neighborhoods
 
-For each of the 1,790 shared genes, I compared its 20 nearest perturbation neighbors in K562 with those in RPE1. On average 3.7 neighbors were shared (mean Jaccard 0.118) versus a Jaccard of 0.0058 under random pairing (95% interval 0.0052 to 0.0064), about 20-fold higher. The permutation P was 0.001, the smallest value 1,000 permutations can give. The mean per-gene correlation between the two cell lines' observed responses was 0.205 (median 0.168). Neighborhood structure is therefore partly conserved, and the two cell lines are related but not equivalent. Panel B of the figure shows this per-gene correlation, which is the same quantity for both transfer directions.
+For each of the 1,790 shared genes, I compared its 20 nearest perturbation neighbors in K562 with those in RPE1. On average 3.7 neighbors were shared (mean Jaccard 0.118) versus a Jaccard of 0.0058 under random pairing (95% interval 0.0052 to 0.0064), about 20-fold higher. The permutation P was 0.001, the smallest value 1,000 permutations can give. The mean per-gene correlation between the two cell lines' observed responses was 0.205 (median 0.168). Neighborhood structure is therefore partly conserved, and the two cell lines are related but not equivalent. Panel B of the figure shows the per-gene K562-RPE1 Pearson correlation with the perturbed gene's own coordinate excluded (mean 0.193). It is identical for both transfer directions and is therefore drawn once. Panel C uses the correlation from the neighborhood analysis (mean 0.205 above); I did not check why the two means differ slightly.
 
 ### Limitations specific to this analysis
 
@@ -364,7 +364,6 @@ perturbseq-effect-atlas/
 │   ├── raw/                 # downloaded matrices, not tracked
 │   ├── processed/           # derived matrices, not tracked
 │   └── reference/           # CORUM table (MSigDB gene set not tracked)
-├── docs/
 ├── results/
 │   ├── figures/
 │   └── tables/

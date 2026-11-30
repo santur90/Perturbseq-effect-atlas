@@ -54,8 +54,18 @@ def make_figure(per_gene: pd.DataFrame, summary: pd.DataFrame, neighborhood: pd.
     axes[0].legend(frameon=False, fontsize=8)
 
     observed = per_gene[per_gene.method == "source_identity"]
-    vals = [observed.loc[observed.direction == d, "pearson"].to_numpy() for d in directions]
-    axes[1].boxplot(vals, tick_labels=directions, showfliers=False)
+    by_direction = {
+        d: observed.loc[observed.direction == d].set_index("gene")["pearson"].sort_index() for d in directions
+    }
+    first = by_direction[directions[0]]
+    identical = all(
+        v.index.equals(first.index) and np.allclose(v.to_numpy(), first.to_numpy(), equal_nan=True)
+        for v in by_direction.values()
+    )
+    if identical:  # the per-gene correlation is symmetric, so draw it once
+        axes[1].boxplot([first.to_numpy()], tick_labels=[f"K562 vs RPE1\n(n={len(first)} genes)"], showfliers=False)
+    else:
+        axes[1].boxplot([by_direction[d].to_numpy() for d in directions], tick_labels=directions, showfliers=False)
     axes[1].axhline(0, color="0.5", lw=0.8)
     axes[1].set_ylabel("Pearson across response genes")
     axes[1].set_title("B  Observed cross-line concordance")
